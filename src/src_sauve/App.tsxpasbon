@@ -1,0 +1,179 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from './supabaseClient';
+
+function App() {
+  const [familles, setFamilles] = useState<any[]>([]);
+  
+  // États Parent 1
+  const [nom, setNom] = useState('');
+  const [tel, setTel] = useState('');
+  const [email, setEmail] = useState('');
+
+  // États Parent 2
+  const [nomConjoint, setNomConjoint] = useState('');
+  const [telConjoint, setTelConjoint] = useState('');
+  const [emailConjoint, setEmailConjoint] = useState('');
+
+  // Enfants et Autres
+  const [nbEnfants, setNbEnfants] = useState(0);
+  const [agesEnfants, setAgesEnfants] = useState('');
+  const [autresAdultes, setAutresAdultes] = useState('');
+
+  useEffect(() => {
+    fetchFamilles();
+  }, []);
+
+  async function fetchFamilles() {
+    const { data } = await supabase.from('familles').select('*').order('created_at', { ascending: false });
+    if (data) setFamilles(data);
+  }
+
+  async function handleEnregistrer(e: React.FormEvent) {
+    e.preventDefault();
+
+    // --- VÉRIFICATIONS DE SÉCURITÉ ---
+    if (!nom.trim()) {
+      alert("Le nom de famille est obligatoire.");
+      return;
+    }
+    if (!tel || tel.trim().length < 9) {
+      alert("Erreur : Le téléphone du Parent 1 est obligatoire.");
+      return;
+    }
+    if (!email || !email.includes('@')) {
+      alert("Erreur : Un email valide est obligatoire pour le Parent 1.");
+      return;
+    }
+    if (nbEnfants > 0 && !agesEnfants.trim()) {
+      alert("Erreur : Veuillez préciser l'âge des " + nbEnfants + " enfant(s).");
+      return;
+    }
+
+    // --- ENVOI À SUPABASE ---
+    const { error } = await supabase.from('familles').insert([{ 
+        nom: nom, 
+        telephone: tel, 
+        email: email,
+        nom_conjoint: nomConjoint,
+        tel_conjoint: telConjoint,
+        email_conjoint: emailConjoint,
+        nb_enfants: nbEnfants,
+        ages_enfants: agesEnfants,
+        autres_adultes: autresAdultes
+    }]);
+
+    if (error) {
+      alert("Erreur base de données : " + error.message);
+    } else {
+      alert("Succès : Dossier complet enregistré !");
+      // Reset du formulaire
+      setNom(''); setTel(''); setEmail('');
+      setNomConjoint(''); setTelConjoint(''); setEmailConjoint('');
+      setNbEnfants(0); setAgesEnfants(''); setAutresAdultes('');
+      fetchFamilles();
+    }
+  }
+  async function supprimerFamille(id: number) {
+  const confirmation = window.confirm("Voulez-vous vraiment supprimer cette famille ?");
+  
+  if (confirmation) {
+    const { error } = await supabase
+      .from('familles')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      alert("Erreur lors de la suppression : " + error.message);
+    } else {
+      fetchFamilles(); // Rafraîchit la liste automatiquement
+    }
+  }
+}
+
+
+  return (
+    <div style={{ padding: '20px', fontFamily: 'sans-serif', maxWidth: '1000px', margin: '0 auto' }}>
+      <h1 style={{ color: '#2b6cb0' }}>🇮🇱 Alyah CRM - Gestion des Dossiers</h1>
+
+      <form onSubmit={handleEnregistrer} style={{ background: '#f8fafc', padding: '20px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '30px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+          
+          {/* PARENT 1 */}
+          <div>
+            <h3>Parent 1 (Principal)</h3>
+            <input style={s.input} placeholder="Nom de famille *" value={nom} onChange={e => setNom(e.target.value)} />
+            <input style={s.input} placeholder="Téléphone *" value={tel} onChange={e => setTel(e.target.value)} />
+            <input style={s.input} placeholder="Email *" value={email} onChange={e => setEmail(e.target.value)} />
+          </div>
+
+          {/* PARENT 2 */}
+          <div>
+            <h3>Parent 2 (Conjoint)</h3>
+            <input style={s.input} placeholder="Nom / Prénom" value={nomConjoint} onChange={e => setNomConjoint(e.target.value)} />
+            <input style={s.input} placeholder="Téléphone" value={telConjoint} onChange={e => setTelConjoint(e.target.value)} />
+            <input style={s.input} placeholder="Email" value={emailConjoint} onChange={e => setEmailConjoint(e.target.value)} />
+          </div>
+        </div>
+
+        <div style={{ marginTop: '15px', borderTop: '1px solid #ddd', paddingTop: '10px' }}>
+          <h3>Enfants & Autres</h3>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <input style={{...s.input, width: '150px'}} type="number" placeholder="Nb enfants" value={nbEnfants} onChange={e => setNbEnfants(parseInt(e.target.value) || 0)} />
+            <input style={s.input} placeholder="Âges (ex: 3, 7 ans)" value={agesEnfants} onChange={e => setAgesEnfants(e.target.value)} />
+          </div>
+          <textarea style={{...s.input, height: '50px'}} placeholder="Autres adultes ou remarques importantes" value={autresAdultes} onChange={e => setAutresAdultes(e.target.value)} />
+        </div>
+
+        <button type="submit" style={s.button}>Enregistrer le dossier complet</button>
+      </form>
+
+      {/* TABLEAU */}
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr style={{ background: '#2b6cb0', color: 'white' }}>
+            <th style={s.th}>Famille</th>
+            <th style={s.th}>Contacts</th>
+            <th style={s.th}>Détails</th>
+          </tr>
+        </thead>
+        <tbody>
+          {familles.map(f => (
+  <tr key={f.id} style={{ borderBottom: '1px solid #eee' }}>
+    <td style={s.td}><strong>{f.nom}</strong></td>
+    <td style={s.td}>{f.telephone}</td>
+    <td style={s.td}>{f.nb_enfants} enf.</td>
+    
+    {/* COLONNE ACTION */}
+    <td style={s.td}>
+      <button 
+        onClick={() => supprimerFamille(f.id)}
+        style={{ 
+          backgroundColor: '#e53e3e', 
+          color: 'white', 
+          border: 'none', 
+          padding: '5px 10px', 
+          borderRadius: '4px', 
+          cursor: 'pointer' 
+        }}
+      >
+        Supprimer
+      </button>
+    </td>
+  </tr>
+))}
+	
+         
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+ionst s = {
+  input: { display: 'block', width: '100%', padding: '10px', marginBottom: '10px', borderRadius: '5px', border: '1px solid #ccc', boxSizing: 'border-box' as const },
+  button: { width: '100%', padding: '12px', background: '#2b6cb0', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold' as const },
+  th: { padding: '12px', textAlign: 'left' as const },
+  td: { padding: '12px', verticalAlign: 'top' as const }
+};
+
+export default App;

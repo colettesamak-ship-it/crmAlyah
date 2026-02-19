@@ -1,0 +1,113 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from './supabaseClient';
+
+function App() {
+  const [familles, setFamilles] = useState<any[]>([]);
+  // Voici l'état qui contient ce qu'on tape dans le tableau
+  const [nom, setNom] = useState('');
+  const [tel, setTel] = useState('');
+  const [email, setEmail] = useState('');
+  const [enfants, setEnfants] = useState(0);
+
+  // 1. Charger les données au démarrage
+  useEffect(() => {
+    fetchFamilles();
+  }, []);
+
+  async function fetchFamilles() {
+    const { data } = await supabase.from('familles').select('*').order('created_at', { ascending: false });
+    if (data) setFamilles(data);
+  }
+
+  // 2. Fonction pour ENREGISTRER dans la base de données
+  async function handleEnregistrer(e: React.FormEvent) {
+    e.preventDefault(); // Empêche la page de se recharger
+
+    const { error } = await supabase.from('familles').insert([
+      { 
+        nom: nom, 
+        telephone: tel, 
+        email: email, 
+        nb_enfants: enfants 
+      }
+    ]);
+
+    if (error) {
+      alert("Erreur Supabase : " + error.message);
+    } else {
+      // Si ça a marché, on vide les champs et on recharge la liste
+      setNom('');
+      setTel('');
+      setEmail('');
+      setEnfants(0);
+      fetchFamilles();
+      alert("Famille enregistrée avec succès !");
+    }
+  }
+
+  return (
+    <div style={{ padding: '30px', fontFamily: 'Arial' }}>
+      <h1>🇮🇱 CRM Alyah - Enregistrement</h1>
+
+      {/* SECTION FORMULAIRE / SAISIE */}
+      <div style={{ marginBottom: '30px', padding: '20px', border: '1px solid #ccc', borderRadius: '8px' }}>
+        <h3>Saisir une nouvelle famille</h3>
+        <form onSubmit={handleEnregistrer} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <input 
+            type="text" 
+            placeholder="Nom de famille" 
+            value={nom} 
+            onChange={(e) => setNom(e.target.value)} 
+            required 
+          />
+          <input 
+            type="text" 
+            placeholder="Téléphone" 
+            value={tel} 
+            onChange={(e) => setTel(e.target.value)} 
+          />
+          <input 
+            type="email" 
+            placeholder="Email" 
+            value={email} 
+            onChange={(e) => setEmail(e.target.value)} 
+          />
+          <input 
+            type="number" 
+            placeholder="Enfants" 
+            value={enfants} 
+            onChange={(e) => setEnfants(parseInt(e.target.value) || 0)} 
+          />
+          <button type="submit" style={{ cursor: 'pointer', background: 'blue', color: 'white' }}>
+            Enregistrer dans la base
+          </button>
+        </form>
+      </div>
+
+      {/* SECTION AFFICHAGE DU TABLEAU STOCKÉ */}
+      <h3>Base de données actuelle :</h3>
+      <table border={1} style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr style={{ background: '#eee' }}>
+            <th>Nom</th>
+            <th>Téléphone</th>
+            <th>Email</th>
+            <th>Enfants</th>
+          </tr>
+        </thead>
+        <tbody>
+          {familles.map((f) => (
+            <tr key={f.id}>
+              <td style={{ padding: '10px' }}>{f.nom}</td>
+              <td style={{ padding: '10px' }}>{f.telephone}</td>
+              <td style={{ padding: '10px' }}>{f.email}</td>
+              <td style={{ padding: '10px' }}>{f.nb_enfants}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default App;

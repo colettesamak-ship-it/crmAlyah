@@ -1,0 +1,83 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from './supabaseClient';
+
+interface Famille {
+  id: number;
+  nom: string;
+  telephone: string;
+  email: string;
+  nb_enfants: number;
+  statut: string;
+}
+
+function App() {
+  const [familles, setFamilles] = useState<Famille[]>([]);
+  const [form, setForm] = useState({ nom: '', telephone: '', email: '', nb_enfants: 0 });
+
+  useEffect(() => {
+    fetchFamilles();
+  }, []);
+
+  async function fetchFamilles() {
+    const { data } = await supabase.from('familles').select('*').order('created_at', { ascending: false });
+    if (data) setFamilles(data);
+  }
+
+  async function ajouterFamille(e: React.FormEvent) {
+    e.preventDefault();
+    const { error } = await supabase.from('familles').insert([form]);
+    if (!error) {
+      setForm({ nom: '', telephone: '', email: '', nb_enfants: 0 });
+      fetchFamilles();
+    }
+  }
+
+  return (
+    <div style={{ padding: '40px', fontFamily: 'sans-serif', backgroundColor: '#f5f7fb', minHeight: '100vh' }}>
+      <h1 style={{ color: '#1a365d' }}>🇮🇱 Alyah CRM - Gestion des Familles</h1>
+      
+      {/* FORMULAIRE */}
+      <div style={{ background: 'white', padding: '20px', borderRadius: '8px', marginBottom: '30px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+        <form onSubmit={ajouterFamille} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <input placeholder="Nom de famille" value={form.nom} onChange={e => setForm({...form, nom: e.target.value})} required />
+          <input placeholder="Téléphone" value={form.telephone} onChange={e => setForm({...form, telephone: e.target.value})} />
+          <input placeholder="Email" type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} />
+          <input type="number" placeholder="Enfants" value={form.nb_enfants} onChange={e => setForm({...form, nb_enfants: parseInt(e.target.value)})} style={{ width: '80px' }} />
+          <button type="submit" style={{ backgroundColor: '#2b6cb0', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '5px', cursor: 'pointer' }}>
+            Enregistrer
+          </button>
+        </form>
+      </div>
+
+      {/* TABLEAU */}
+      <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+        <thead style={{ backgroundColor: '#edf2f7', textAlign: 'left' }}>
+          <tr>
+            <th style={{ padding: '15px' }}>Famille</th>
+            <th style={{ padding: '15px' }}>Téléphone</th>
+            <th style={{ padding: '15px' }}>Email</th>
+            <th style={{ padding: '15px' }}>Enfants</th>
+            <th style={{ padding: '15px' }}>Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {familles.map(f => (
+            <tr key={f.id} style={{ borderBottom: '1px solid #edf2f7' }}>
+              <td style={{ padding: '15px', fontWeight: 'bold' }}>{f.nom}</td>
+              <td style={{ padding: '15px' }}>{f.telephone}</td>
+              <td style={{ padding: '15px' }}>{f.email}</td>
+              <td style={{ padding: '15px' }}>{f.nb_enfants}</td>
+              <td style={{ padding: '15px' }}>
+                <span style={{ padding: '4px 8px', borderRadius: '4px', backgroundColor: '#ebf8ff', color: '#2b6cb0', fontSize: '0.9em' }}>
+                  {f.statut || 'En attente'}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default App;
